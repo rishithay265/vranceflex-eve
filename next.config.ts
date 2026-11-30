@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 import { withEve } from "eve/next";
+import { privateRobotsHeaders } from "./lib/seo/private-pages";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  async headers() {
+    return privateRobotsHeaders();
+  },
   async redirects() {
     return [
       {
