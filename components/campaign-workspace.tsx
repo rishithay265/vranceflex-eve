@@ -740,7 +740,7 @@ export function CampaignWorkspace({ campaignId }: { campaignId: string }) {
 
       {campaign.recurrence ? <StageCard icon={<CalendarDays />} title={campaign.recurrence.intervalDays === 7 ? "Repeats weekly" : campaign.recurrence.intervalDays === 1 ? "Repeats daily" : campaign.recurrence.intervalDays ? `Repeats every ${campaign.recurrence.intervalDays} days` : `Repeats every ${campaign.recurrence.everyMinutes} minutes`}
         action={<Button variant="outline" size="sm" disabled={busyAction === "pause-schedule" || busyAction === "resume-schedule"} onClick={() => void setSchedulePaused(!campaign.schedulePaused)} type="button">{campaign.schedulePaused ? <><Play />Resume</> : <><Pause />Pause</>}</Button>}>
-        {campaign.schedulePaused ? "Paused. Nothing due will be sent until you resume." : "Active. Due steps are picked up every minute."}
+        {campaign.schedulePaused ? "Paused. Nothing due will be sent until you resume." : "Active. Due steps are picked up every 15 minutes."}
       </StageCard> : null}
 
       <section className="grid gap-4">

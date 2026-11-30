@@ -13,7 +13,7 @@ import { getPhoneLine, getVoiceSettings, LINE_PAUSE_PREFIX, pauseVoiceForFailing
 import { classifyTwilioError, createTwilioCaller, twilioCallbackUrls, type TwilioCaller } from "./voice-twilio";
 
 /**
- * Decides, every minute, which calls to place right now. A call is placed only
+ * Decides, on each dispatcher tick, which calls to place right now. A call is placed only
  * when every check passes at that moment: the lead hasn't opted out, there's a
  * current consent record, the number isn't on the do-not-call list, it's inside
  * the person's calling hours in THEIR time zone, the workspace has minutes, a
