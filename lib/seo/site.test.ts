@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { NextRequest } from "next/server";
 import {
   resolveRobots,
   resolveSitemap,
 } from "next/dist/build/webpack/loaders/metadata/resolve-route-data";
 import robots from "../../app/robots";
 import sitemap from "../../app/sitemap";
-import middleware from "../../middleware";
+import { privateRobotsHeaders } from "./private-pages";
 import {
   competitorLastReviewed,
   competitorProfiles,
@@ -110,15 +109,13 @@ describe("public search architecture", () => {
   });
 
   it("adds an HTTP noindex directive to private and authentication pages", () => {
-    const privateResponse = middleware(
-      new NextRequest("https://vranceflex.online/sign-in"),
-    );
-    const publicResponse = middleware(
-      new NextRequest("https://vranceflex.online/demo"),
-    );
+    const rules = privateRobotsHeaders();
+    const directiveFor = (source: string) =>
+      rules.find((rule) => rule.source === source)?.headers[0]?.value;
 
-    expect(privateResponse.headers.get("X-Robots-Tag")).toContain("noindex");
-    expect(publicResponse.headers.get("X-Robots-Tag")).toBeNull();
+    expect(directiveFor("/sign-in")).toContain("noindex");
+    expect(directiveFor("/campaigns/:rest*")).toContain("noindex");
+    expect(rules.some((rule) => rule.source.startsWith("/demo"))).toBe(false);
   });
 
   it("serializes valid minimal robots and sitemap documents", () => {
