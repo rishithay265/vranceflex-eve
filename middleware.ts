@@ -1,9 +1,9 @@
-// This file runs as Vercel Routing Middleware: eve deploys the app as Vercel
-// Services, so the root middleware is loaded as plain Node ESM in front of
-// every service, not as Next.js middleware. Keep it to web-standard APIs
-// (Request, URL, Response) with no imports: `next/server` does not resolve
-// there, and `request.cookies` / `request.nextUrl` do not exist.
-// It still works unchanged as Next.js middleware under `next dev`.
+// Kept to web-standard APIs (Request, URL, Response) with no imports so it
+// works both as Next.js middleware and as Vercel Routing Middleware. When the
+// project's framework preset was not Next.js, Vercel loaded this file as
+// Routing Middleware in plain Node ESM, where `next/server` does not resolve
+// and `request.cookies` / `request.nextUrl` do not exist. vercel.json now pins
+// the preset to Next.js, but this file must not depend on that.
 //
 // Pages enforce sign-in on the server as well (lib/auth/page-actor.ts); this
 // only redirects earlier and keeps the return path. X-Robots-Tag for private
