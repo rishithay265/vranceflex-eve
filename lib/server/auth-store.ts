@@ -160,7 +160,9 @@ export async function beginSignup(input: SignupInput) {
     if (existing) {
       return {
         userId: existing.id,
-        email: existing.email,
+        // users.email is nullable in the schema. This row matched on
+        // normalizedEmail, so the submitted address is the same mailbox.
+        email: existing.email ?? input.email.trim(),
         isExisting: true,
       };
     }

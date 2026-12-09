@@ -95,7 +95,7 @@ describe.skipIf(!hasTestDatabase)("POST /api/auth/signup", () => {
       email: "pending@example.com",
       password: "correct-horse-1",
     }).catch((error) => error);
-    expect(firstSignin.statusCode).toBe(403);
+    expect(firstSignin.status).toBe(403);
 
     const response = await POST(
       jsonRequest({
@@ -111,13 +111,13 @@ describe.skipIf(!hasTestDatabase)("POST /api/auth/signup", () => {
       email: "pending@example.com",
       password: "correct-horse-1",
     }).catch((error) => error);
-    expect(secondSignin.statusCode).toBe(403);
+    expect(secondSignin.status).toBe(403);
 
     const attackerSignin = await signIn({
       email: "pending@example.com",
       password: "another-password-1",
     }).catch((error) => error);
-    expect(attackerSignin.statusCode).toBe(401);
+    expect(attackerSignin.status).toBe(401);
 
     const [user] = await getDatabase()
       .select()
