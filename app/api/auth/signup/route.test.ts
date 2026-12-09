@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { hasTestDatabase, truncateAllTables } from "../../../../lib/server/test-support/db";
+import { getDatabase } from "../../../../lib/server/database";
+import { users } from "../../../../lib/server/database/schema";
 
 vi.mock("../../../../lib/server/auth-email", () => ({
   assertAuthEmailConfigured: vi.fn(),
@@ -73,5 +76,54 @@ describe.skipIf(!hasTestDatabase)("POST /api/auth/signup", () => {
       }),
     );
     expect(response.status).toBe(409);
+  });
+
+  it("does not overwrite a pending signup when the same email signs up again", async () => {
+    const { POST } = await import("./route");
+    const { signIn } = await import("../../../../lib/server/auth-store");
+
+    await POST(
+      jsonRequest({
+        name: "Ada Lovelace",
+        organizationName: "Analytical Engines",
+        email: "pending@example.com",
+        password: "correct-horse-1",
+      }),
+    );
+
+    const firstSignin = await signIn({
+      email: "pending@example.com",
+      password: "correct-horse-1",
+    }).catch((error) => error);
+    expect(firstSignin.statusCode).toBe(403);
+
+    const response = await POST(
+      jsonRequest({
+        name: "Mallory",
+        organizationName: "Attacker Org",
+        email: "pending@example.com",
+        password: "another-password-1",
+      }),
+    );
+    expect(response.status).toBe(202);
+
+    const secondSignin = await signIn({
+      email: "pending@example.com",
+      password: "correct-horse-1",
+    }).catch((error) => error);
+    expect(secondSignin.statusCode).toBe(403);
+
+    const attackerSignin = await signIn({
+      email: "pending@example.com",
+      password: "another-password-1",
+    }).catch((error) => error);
+    expect(attackerSignin.statusCode).toBe(401);
+
+    const [user] = await getDatabase()
+      .select()
+      .from(users)
+      .where(eq(users.normalizedEmail, "pending@example.com"))
+      .limit(1);
+    expect(user?.name).toBe("Ada Lovelace");
   });
 });
