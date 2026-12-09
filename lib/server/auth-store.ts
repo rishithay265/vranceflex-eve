@@ -143,7 +143,7 @@ export async function beginSignup(input: SignupInput) {
   const normalizedEmail = normalizeEmail(input.email);
   const passwordHash = await hashPassword(input.password);
 
-  const userId = await database.transaction(async (transaction) => {
+  const signup = await database.transaction(async (transaction) => {
     const [existing] = await transaction
       .select()
       .from(users)
@@ -158,16 +158,11 @@ export async function beginSignup(input: SignupInput) {
     }
 
     if (existing) {
-      await transaction
-        .update(users)
-        .set({
-          email: input.email.trim(),
-          name: input.name,
-          passwordHash,
-          updatedAt: new Date(),
-        })
-        .where(eq(users.id, existing.id));
-      return existing.id;
+      return {
+        userId: existing.id,
+        email: existing.email,
+        isExisting: true,
+      };
     }
 
     const id = crypto.randomUUID();
@@ -178,17 +173,25 @@ export async function beginSignup(input: SignupInput) {
       passwordHash,
       name: input.name,
     });
-    return id;
+    return {
+      userId: id,
+      email: input.email.trim(),
+      isExisting: false,
+    };
   });
+
+  const previous = signup.isExisting
+    ? await latestChallenge(normalizedEmail, "signup_verification")
+    : null;
 
   await createChallenge({
-    userId,
-    email: input.email.trim(),
+    userId: signup.userId,
+    email: signup.email,
     kind: "signup_verification",
-    metadata: { organizationName: input.organizationName },
+    metadata: previous?.challenge.metadata ?? { organizationName: input.organizationName },
   });
 
-  return { email: input.email.trim() };
+  return { email: signup.email };
 }
 
 async function latestChallenge(
