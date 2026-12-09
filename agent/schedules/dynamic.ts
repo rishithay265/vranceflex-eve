@@ -1,38 +1,18 @@
 import { defineSchedule } from "eve/schedules";
-import { processDueDeliveryJobs } from "../../lib/server/delivery-worker";
-import { pollMailboxReplies } from "../../lib/server/mailbox-poller";
-import { refreshStaleDomains } from "../../lib/server/mailbox-store";
-import { getVoiceDialer, liveKitConfigFromEnv } from "../../lib/server/voice-dialer";
-import { processVoiceQueue } from "../../lib/server/voice-orchestrator";
-
-function logFailure(task: string) {
-  return (error: unknown) => {
-    console.error(`[schedule] ${task} failed`, error instanceof Error ? error.message : error);
-  };
-}
-
-/** Places due voice calls. Does nothing on a deployment without LiveKit or a public URL. */
-async function runVoiceQueue() {
-  const base = process.env.APP_BASE_URL?.trim().replace(/\/+$/, "");
-  if (!base || !liveKitConfigFromEnv()) return;
-  await processVoiceQueue({ dialer: getVoiceDialer(), reportUrl: `${base}/api/voice/worker/report` });
-}
+import { runDispatcherTick } from "../../lib/server/dispatcher";
 
 /**
- * The sole production dispatcher. Application rows hold the tenant-specific
- * cadence; eve only supplies the reliable once-per-minute wake-up. Each task
- * throttles itself (inboxes every 5 minutes, domain DNS once a day).
+ * Daily safety-net run of the dispatcher.
+ *
+ * Vercel Hobby only allows Cron Jobs that run once a day, and Vercel turns
+ * every eve schedule into a Cron Job, so this cannot be per-minute on Hobby.
+ * The frequent wake-up comes from an external scheduler calling
+ * `/api/cron/dispatch` (see README, "Dispatcher"). On a Pro plan you can set
+ * this back to "* * * * *" and drop the external caller.
  */
 export default defineSchedule({
-  cron: "* * * * *",
+  cron: "0 5 * * *",
   run({ waitUntil }) {
-    waitUntil(
-      Promise.all([
-        processDueDeliveryJobs().catch(logFailure("delivery")),
-        pollMailboxReplies().catch(logFailure("mailbox replies")),
-        refreshStaleDomains().catch(logFailure("domain health")),
-        runVoiceQueue().catch(logFailure("voice calls")),
-      ]).then(() => undefined),
-    );
+    waitUntil(runDispatcherTick());
   },
 });
