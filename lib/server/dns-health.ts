@@ -1,4 +1,5 @@
 import { Resolver } from "node:dns/promises";
+import { isIP } from "node:net";
 import type { DnsRecordCheck, DomainMailProvider, MailReceiver } from "./database/schema";
 
 /** Minimal resolver surface so tests can inject one. */
@@ -196,12 +197,53 @@ async function discoverDkim(domain: string, preferred: string, dns: DnsLookup) {
   return found ?? { ...primary, error: lookups.every((lookup) => lookup.error) ? primary.error : null };
 }
 
+function blockedSendingDomainReason(domain: string): string | null {
+  const host = domain.toLowerCase().replace(/\.+$/, "");
+  if (isIP(host)) return "Domain checks only allow public DNS hostnames.";
+
+  const blockedWildcardDns = ["sslip.io", "nip.io", "xip.io", "localtest.me", "traefik.me"];
+  if (blockedWildcardDns.some((suffix) => host === suffix || host.endsWith(`.${suffix}`))) {
+    return "Domain checks don't allow wildcard-DNS hostnames.";
+  }
+
+  const embeddedIpv4 = host.match(/(?:^|\.)(\d{1,3}(?:\.\d{1,3}){3})(?:\.|$)/)?.[1];
+  if (embeddedIpv4) {
+    const octets = embeddedIpv4.split(".").map(Number);
+    if (octets.length === 4 && octets.every((octet) => Number.isInteger(octet) && octet >= 0 && octet <= 255)) {
+      return "Domain checks don't allow hostnames that encode IP addresses.";
+    }
+  }
+
+  if (/(?:^|\.)[0-9a-f]{8}(?:\.|$)/i.test(host)) {
+    return "Domain checks don't allow hostnames that encode IP addresses.";
+  }
+
+  return null;
+}
+
 export async function checkDomainHealth(
   domain: string,
   provider: DomainMailProvider,
   selector: string,
   dns: DnsLookup = publicResolver(),
 ): Promise<DomainHealth> {
+  const blockedReason = blockedSendingDomainReason(domain);
+  if (blockedReason) {
+    const checks: DnsRecordCheck[] = [
+      { kind: "mx", status: "fail", summary: blockedReason, found: [], receiver: { key: "none", label: "No mail server", canSend: false } },
+      { kind: "spf", status: "fail", summary: blockedReason, found: [] },
+      { kind: "dkim", status: "fail", summary: blockedReason, found: [], selector },
+      { kind: "dmarc", status: "fail", summary: blockedReason, found: [] },
+    ];
+    return {
+      checks,
+      status: "unverified",
+      receiver: { key: "none", label: "No mail server", canSend: false },
+      dkimSelector: selector,
+      provider,
+    };
+  }
+
   const [mx, rootTxt, dkim, dmarcTxt] = await Promise.all([
     safe(() => dns.resolveMx(domain), []),
     safe(() => dns.resolveTxt(domain), [] as string[][]),
